@@ -1,0 +1,96 @@
+isli_version: "2.0"
+id: "auto-parts-vin-finder"
+name: "Multi-Source VIN Auto Parts Finder"
+description: "Searches multiple accessible OEM and aftermarket auto parts sources by VIN and returns categorized vehicle specs, part groups, and OEM/aftermarket references."
+version: "1.0.0"
+author: "ISLI Community"
+category: "web"
+
+runtime:
+  port: 8000
+  build:
+    context: "."
+    dockerfile: "Dockerfile"
+
+auth:
+  type: "internal_jwt"
+
+config:
+  - key: REQUEST_TIMEOUT
+    label: "HTTP Request Timeout (seconds)"
+    description: "Per-provider HTTP timeout for upstream catalog requests (max 30s recommended)."
+    default: "20"
+    required: false
+    secret: false
+  - key: CARAPI_TOKEN
+    label: "CarAPI Token (Optional)"
+    description: "Optional CarAPI token for enriched VIN decoding."
+    required: false
+    secret: true
+  - key: CARAPI_SECRET
+    label: "CarAPI Secret (Optional)"
+    description: "Optional CarAPI secret."
+    required: false
+    secret: true
+
+tools:
+  - name: "find_parts_by_vin"
+    description: "Single-call tool to decode a vehicle VIN and search all accessible OEM and aftermarket parts catalogs in parallel, returning categorized parts and OEM groups."
+    endpoint: "find-parts-by-vin"
+    method: "POST"
+    parameters:
+      type: "object"
+      properties:
+        vin:
+          type: "string"
+          description: "17-character Vehicle Identification Number (VIN)."
+        query:
+          type: "string"
+          description: "Optional part name or keyword (e.g. 'brake pads', 'oil filter', 'alternator'). When provided, automatically drills into matching OEM groups."
+        category:
+          type: "string"
+          enum:
+            - "engine"
+            - "braking"
+            - "suspension_steering"
+            - "filters_maintenance"
+            - "electrical_lighting"
+            - "transmission_clutch"
+            - "body_interior"
+            - "exhaust_emission"
+            - "other"
+          description: "Optional canonical automotive category filter."
+        brand_override:
+          type: "string"
+          description: "Optional CatCar brand catalog slug override (e.g. 'renault', 'peugeot', 'audivw', 'bmw', 'toyota')."
+        limit_per_category:
+          type: "integer"
+          description: "Maximum number of items returned per category (default 10)."
+      required: ["vin"]
+
+  - name: "search_by_part_number"
+    description: "Cross-reference an OEM or aftermarket part number across accessible aftermarket stores (Spareto, MegaZip, FCP Euro) for brands and pricing."
+    endpoint: "search-by-part-number"
+    method: "POST"
+    parameters:
+      type: "object"
+      properties:
+        part_number:
+          type: "string"
+          description: "OEM or aftermarket part number (e.g. '1K0615301AA', '0986494104')."
+        limit:
+          type: "integer"
+          description: "Maximum results to return (default 15)."
+      required: ["part_number"]
+
+  - name: "get_catalog_group_parts"
+    description: "Fetch exact OEM part numbers, quantities, applicability notes, and diagram URL from a CatCar.info assembly/group URL returned by find_parts_by_vin."
+    endpoint: "get-catalog-group-parts"
+    method: "POST"
+    parameters:
+      type: "object"
+      properties:
+        group_url:
+          type: "string"
+          description: "A https://www.catcar.info/... group URL returned by find_parts_by_vin."
+      required: ["group_url"]
